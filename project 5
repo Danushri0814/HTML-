@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopLite — Product Catalog</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f4f6f9;
+      color: #1e293b;
+      padding: 24px 16px;
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+    header {
+      background: #fff;
+      padding: 14px 18px;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand { font-size: 1.2rem; font-weight: 700; color: #2563eb; }
+    nav { display: flex; gap: 10px; }
+    nav a {
+      text-decoration: none;
+      color: #334155;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.92rem;
+    }
+    nav a.active { background: #2563eb; color: #fff; }
+    .panel {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    input, select, button {
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.92rem;
+    }
+    input { flex: 1; min-width: 180px; }
+    button { background: #2563eb; color: #fff; border-color: #2563eb; cursor: pointer; }
+    button.secondary { background: #fff; color: #334155; border-color: #cbd5e1; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .thumb {
+      width: 100%;
+      height: 110px;
+      border-radius: 6px;
+      background: #eff6ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: #1d4ed8;
+    }
+    .title { font-weight: 600; font-size: 1rem; }
+    .meta { font-size: 0.82rem; color: #64748b; }
+    .price { font-weight: 700; font-size: 1rem; }
+    .cart-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .total { margin-top: 14px; font-size: 1.1rem; font-weight: 700; }
+    .msg { margin-top: 10px; color: #15803d; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">ShopLite</div>
+      <nav id="nav">
+        <a href="#/catalog" data-route="/catalog">Catalog</a>
+        <a href="#/cart" data-route="/cart" id="cart-link">Cart (0)</a>
+        <a href="#/checkout" data-route="/checkout">Checkout</a>
+      </nav>
+    </header>
+
+    <main id="app" class="panel"></main>
+  </div>
+
+  <script>
+    // 1. Data & State Module
+    const PRODUCTS = [
+      { id: "1", name: "Wireless Headphones", category: "Audio", price: 1999 },
+      { id: "2", name: "Mechanical Keyboard", category: "Accessories", price: 2999 },
+      { id: "3", name: "USB-C Hub", category: "Accessories", price: 1299 },
+      { id: "4", name: "Smart Desk Lamp", category: "Home", price: 1599 },
+      { id: "5", name: "Portable Speaker", category: "Audio", price: 2499 },
+      { id: "6", name: "Ergonomic Mouse", category: "Accessories", price: 999 }
+    ];
+
+    const CART_KEY = "shoplite_cart_v1";
+    const state = {
+      search: "",
+      category: "All",
+      cart: JSON.parse(window.localStorage.getItem(CART_KEY)) || []
+    };
+
+    function saveCart() {
+      window.localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
+      updateCartBadge();
+    }
+
+    function updateCartBadge() {
+      const count = state.cart.reduce((sum, item) => sum + item.qty, 0);
+      document.getElementById("cart-link").textContent = `Cart (${count})`;
+    }
+
+    function addToCart(id) {
+      const product = PRODUCTS.find((p) => p.id === id);
+      if (!product) return;
+      const existing = state.cart.find((item) => item.id === id);
+      if (existing) existing.qty += 1;
+      else state.cart.push({ ...product, qty: 1 });
+      saveCart();
+    }
+
+    function removeFromCart(id) {
+      state.cart = state.cart.filter((item) => item.id !== id);
+      saveCart();
+      render();
+    }
+
+    // 2. View Renderers (Modular UI)
+    function renderCatalog(container) {
+      const categories = ["All", ...new Set(PRODUCTS.map((p) => p.category))];
+      const filtered = PRODUCTS.filter((p) => {
+        const matchesCat = state.category === "All" || p.category === state.category;
+        const matchesText = p.name.toLowerCase().includes(state.search.toLowerCase());
+        return matchesCat && matchesText;
+      });
+
+      container.innerHTML = `
+        <div class="toolbar">
+          <input id="search-input" type="text" placeholder="Search products..." value="${state.search}" />
+          <select id="category-select">
+            ${categories.map((c) => `<option value="${c}" ${c === state.category ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+        </div>
+        <div class="grid" id="product-grid">
+          ${filtered.map((p) => `
+            <div class="card">
+              <div class="thumb">${p.category}</div>
+              <div>
+                <div class="title">${p.name}</div>
+                <div class="meta">${p.category}</div>
+              </div>
+              <div class="price">₹${p.price}</div>
+              <button type="button" class="add-btn" data-id="${p.id}">Add to Cart</button>
+            </div>
+          `).join("") || "<p>No matching products.</p>"}
+        </div>
+      `;
+
+      document.getElementById("search-input").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        render();
+      });
+
+      document.getElementById("category-select").addEventListener("change", (e) => {
+        state.category = e.target.value;
+        render();
+      });
+
+      document.getElementById("product-grid").addEventListener("click", (e) => {
+        if (e.target.classList.contains("add-btn")) {
+          addToCart(e.target.dataset.id);
+          e.target.textContent = "Added!";
+          setTimeout(() => { e.target.textContent = "Add to Cart"; }, 700);
+        }
+      });
+    }
+
+    function renderCart(container) {
+      const total = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      container.innerHTML = `
+        <h2>Your Cart</h2>
+        ${state.cart.length === 0 ? `<p class="meta" style="margin-top:10px;">Your cart is empty.</p>` : ""}
+        ${state.cart.map((item) => `
+          <div class="cart-row">
+            <div>
+              <div class="title">${item.name}</div>
+              <div class="meta">₹${item.price} × ${item.qty}</div>
+            </div>
+            <button type="button" class="secondary remove-btn" data-id="${item.id}">Remove</button>
+          </div>
+        `).join("")}
+        <div class="total">Total: ₹${total}</div>
+      `;
+
+      container.querySelectorAll(".remove-btn").forEach((btn) => {
+        btn.addEventListener("click", () => removeFromCart(btn.dataset.id));
+      });
+    }
+
+    function renderCheckout(container) {
+      const total = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      container.innerHTML = `
+        <h2>Checkout</h2>
+        <p class="meta" style="margin: 8px 0 14px;">Order Total: <strong>₹${total}</strong></p>
+        <form id="checkout-form" style="display:flex; flex-direction:column; gap:10px; max-width:360px;">
+          <input type="text" placeholder="Full Name" required />
+          <input type="email" placeholder="Email Address" required />
+          <button type="submit">Place Order</button>
+        </form>
+        <div id="order-msg" class="msg"></div>
+      `;
+
+      document.getElementById("checkout-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        state.cart = [];
+        saveCart();
+        document.getElementById("order-msg").textContent = "Order placed successfully! (Demo)";
+      });
+    }
+
+    // 3. Client-Side Hash Router
+    const routes = {
+      "/catalog": renderCatalog,
+      "/cart": renderCart,
+      "/checkout": renderCheckout
+    };
+
+    function getRoute() {
+      const path = window.location.hash.replace(/^#/, "") || "/catalog";
+      return routes[path] ? path : "/catalog";
+    }
+
+    function render() {
+      const path = getRoute();
+      document.querySelectorAll("nav a").forEach((a) => {
+        a.classList.toggle("active", a.dataset.route === path);
+      });
+      routes[path](document.getElementById("app"));
+    }
+
+    window.addEventListener("hashchange", render);
+    updateCartBadge();
+    render();
+  </script>
+</body>
+</html>
