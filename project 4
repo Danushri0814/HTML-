@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f0f4f8;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      color: #1e293b;
+    }
+    .app {
+      width: 100%;
+      max-width: 460px;
+      background: #fff;
+      padding: 22px;
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 14px; }
+    form { display: flex; gap: 8px; margin-bottom: 16px; }
+    input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+    }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    .status { font-size: 0.9rem; color: #475569; margin-bottom: 12px; }
+    .error { color: #dc2626; }
+    .card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px;
+      display: none;
+    }
+    .city { font-size: 1.15rem; font-weight: 700; margin-bottom: 4px; }
+    .condition { font-size: 0.9rem; color: #64748b; margin-bottom: 12px; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metric {
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .label { font-size: 0.78rem; color: #64748b; }
+    .value { font-size: 1.05rem; font-weight: 600; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Weather Dashboard</h1>
+
+    <form id="search-form">
+      <input id="city-input" type="text" placeholder="Enter city name (e.g. Coimbatore)" required />
+      <button type="submit">Search</button>
+    </form>
+
+    <p id="status" class="status"></p>
+
+    <section id="weather-card" class="card">
+      <div id="city-name" class="city"></div>
+      <div id="condition-text" class="condition"></div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="label">Temperature</div>
+          <div id="temp-val" class="value">--</div>
+        </div>
+        <div class="metric">
+          <div class="label">Humidity</div>
+          <div id="humidity-val" class="value">--</div>
+        </div>
+        <div class="metric">
+          <div class="label">Wind Speed</div>
+          <div id="wind-val" class="value">--</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("search-form");
+    const input = document.getElementById("city-input");
+    const statusEl = document.getElementById("status");
+    const card = document.getElementById("weather-card");
+
+    const WEATHER_CODES = {
+      0: "Clear sky",
+      1: "Mainly clear",
+      2: "Partly cloudy",
+      3: "Overcast",
+      45: "Fog",
+      61: "Light rain",
+      63: "Moderate rain",
+      65: "Heavy rain",
+      80: "Rain showers",
+      95: "Thunderstorm"
+    };
+
+    async function getWeather(city) {
+      statusEl.className = "status";
+      statusEl.textContent = "Loading weather...";
+      card.style.display = "none";
+
+      try {
+        const geoRes = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`
+        );
+        if (!geoRes.ok) throw new Error("Failed to reach location service.");
+
+        const geoData = await geoRes.json();
+        if (!geoData.results || geoData.results.length === 0) {
+          throw new Error("City not found. Try another name.");
+        }
+
+        const place = geoData.results[0];
+        const weatherRes = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}¤t=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code`
+        );
+        if (!weatherRes.ok) throw new Error("Failed to fetch weather data.");
+
+        const weatherData = await weatherRes.json();
+        renderWeather(place, weatherData.current);
+        statusEl.textContent = "";
+      } catch (err) {
+        statusEl.className = "status error";
+        statusEl.textContent = err.message || "Network error occurred.";
+      }
+    }
+
+    function renderWeather(place, current) {
+      document.getElementById("city-name").textContent =
+        `${place.name}${place.country ? `, ${place.country}` : ""}`;
+      document.getElementById("condition-text").textContent =
+        WEATHER_CODES[current.weather_code] || `Weather Code: ${current.weather_code}`;
+      document.getElementById("temp-val").textContent = `${current.temperature_2m}°C`;
+      document.getElementById("humidity-val").textContent = `${current.relative_humidity_2m}%`;
+      document.getElementById("wind-val").textContent = `${current.wind_speed_10m} km/h`;
+      card.style.display = "block";
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const query = input.value.trim();
+      if (query) getWeather(query);
+    });
+
+    getWeather("Coimbatore");
+  </script>
+</body>
+</html>
